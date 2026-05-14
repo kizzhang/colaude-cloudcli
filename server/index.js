@@ -66,6 +66,7 @@ import userRoutes from './routes/user.js';
 import geminiRoutes from './routes/gemini.js';
 import pluginsRoutes from './routes/plugins.js';
 import providerRoutes from './modules/providers/provider.routes.js';
+import petOverviewRoutes from './modules/sessions/routes/pet-overview.routes.js';
 import { startEnabledPluginServers, stopAllPlugins, getPluginPort } from './utils/plugin-process-manager.js';
 import { initializeDatabase, projectsDb } from './modules/database/index.js';
 import { configureWebPush } from './services/vapid-keys.js';
@@ -185,6 +186,9 @@ app.use('/api/plugins', authenticateToken, pluginsRoutes);
 
 // Unified provider MCP routes (protected)
 app.use('/api/providers', authenticateToken, providerRoutes);
+
+// Pet overview API Routes (no auth — for local desktop pet app polling localhost only)
+app.use('/api/pet', petOverviewRoutes);
 
 app.use('/api/stats', authenticateToken, statsRoutes);
 
