@@ -23,8 +23,8 @@ function coerceContent(raw: unknown): string {
         }
         return '';
       })
-      .join(' ')
-      .trim();
+      .filter(Boolean)
+      .join(' ');
   }
   return '';
 }
@@ -62,8 +62,11 @@ export async function tailJsonl(filePath: string, n: number): Promise<JsonlChunk
   let raw: string;
   try {
     raw = await fsp.readFile(filePath, 'utf-8');
-  } catch {
-    return [];
+  } catch (err) {
+    // ENOENT means session file doesn't exist yet (brand-new session); return empty.
+    // Other errors (EACCES, EISDIR, etc.) should be surfaced so callers can handle ops issues.
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw err;
   }
   const lines = raw.split('\n');
   const out: JsonlChunk[] = [];

@@ -57,3 +57,31 @@ test('tailJsonl parses Codex-style {type:"message",role,content} entries', async
     assert.equal(chunks[0].content, 'codex reply');
   });
 });
+
+test('tailJsonl parses Claude content array of {type,text} blocks', async () => {
+  const line = JSON.stringify({
+    type: 'assistant',
+    message: { role: 'assistant', content: [{ type: 'text', text: 'block one' }, { type: 'text', text: 'block two' }] },
+    timestamp: '2026-05-10T11:00:00Z',
+  }) + '\n';
+  await withTempFile(line, async (filePath) => {
+    const chunks = await tailJsonl(filePath, 5);
+    assert.equal(chunks.length, 1);
+    assert.equal(chunks[0].role, 'assistant');
+    assert.equal(chunks[0].content, 'block one block two');
+    assert.equal(chunks[0].ts, '2026-05-10T11:00:00Z');
+  });
+});
+
+test('tailJsonl filters non-text blocks from content array', async () => {
+  const line = JSON.stringify({
+    type: 'assistant',
+    message: { role: 'assistant', content: [{ type: 'tool_use', id: 'x' }, { type: 'text', text: 'after tool' }] },
+    timestamp: '2026-05-10T11:00:00Z',
+  }) + '\n';
+  await withTempFile(line, async (filePath) => {
+    const chunks = await tailJsonl(filePath, 5);
+    assert.equal(chunks.length, 1);
+    assert.equal(chunks[0].content, 'after tool');
+  });
+});
