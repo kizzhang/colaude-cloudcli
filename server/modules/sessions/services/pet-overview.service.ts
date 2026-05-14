@@ -1,10 +1,11 @@
 import fsp from 'node:fs/promises';
 
+import type { LLMProvider } from '@/shared/types.js';
 import { tailJsonl } from '@/modules/sessions/services/jsonl-tail.js';
 
 export type SessionRecord = {
   sessionId: string;
-  provider: 'claude' | 'codex' | 'cursor' | 'gemini';
+  provider: LLMProvider;
   projectPath: string | null;
   displayTitle: string;
   updatedAt: string;
