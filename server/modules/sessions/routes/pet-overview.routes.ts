@@ -21,7 +21,7 @@ router.get('/overview', async (_req, res) => {
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.error('[pet-overview] failed', { error: message });
-    res.status(500).json({ error: message });
+    res.status(500).json({ error: 'Failed to load pet overview' });
   }
 });
 

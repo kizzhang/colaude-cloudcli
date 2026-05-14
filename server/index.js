@@ -186,7 +186,8 @@ app.use('/api/plugins', authenticateToken, pluginsRoutes);
 // Unified provider MCP routes (protected)
 app.use('/api/providers', authenticateToken, providerRoutes);
 
-// Pet overview API Routes (no auth — for local desktop pet app polling localhost only)
+// Pet overview API Routes (no token auth — relies on validateApiKey when API_KEY is set,
+// otherwise reachable on the bound HOST. Set HOST=127.0.0.1 in production or configure API_KEY.)
 app.use('/api/pet', petOverviewRoutes);
 
 // Agent API Routes (uses API key authentication)
