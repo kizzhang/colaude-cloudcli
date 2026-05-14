@@ -55,6 +55,8 @@ test('composePetOverview puts session ≥3d old into stale[]', async () => {
   assert.equal(overview.stale.length, 1);
   assert.equal(overview.recent.length, 0);
   assert.equal(overview.stale[0].sessionId, 's2');
+
+  await rm(dir, { recursive: true, force: true });
 });
 
 test('composePetOverview counts running per provider', async () => {
