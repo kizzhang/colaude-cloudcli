@@ -1,14 +1,34 @@
-import { Check, ChevronDown, ChevronRight, Edit3, Folder, FolderOpen, Star, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, Columns2, Edit3, Folder, FolderOpen, Star, Trash2, X } from 'lucide-react';
 import type { TFunction } from 'i18next';
+import { useNavigate } from 'react-router-dom';
 
 import { Button } from '../../../../shared/view/ui';
 import { cn } from '../../../../lib/utils';
+import ProviderChip from '../../../llm-logo-provider/ProviderChip';
+import { PROVIDER_ORDER } from '../../../llm-logo-provider/providerTokens';
 import type { Project, ProjectSession, LLMProvider } from '../../../../types/app';
 import type { MCPServerStatus, SessionWithProvider } from '../../types/types';
 import { getTaskIndicatorStatus } from '../../utils/utils';
 
 import TaskIndicator from './TaskIndicator';
 import SidebarProjectSessions from './SidebarProjectSessions';
+
+const PROVIDER_SESSION_KEYS: Record<LLMProvider, keyof Project> = {
+  claude: 'sessions',
+  cursor: 'cursorSessions',
+  codex: 'codexSessions',
+  gemini: 'geminiSessions',
+};
+
+function getProviderSessionCount(project: Project, provider: LLMProvider): number {
+  const sessions = project[PROVIDER_SESSION_KEYS[provider]];
+  return Array.isArray(sessions) ? sessions.length : 0;
+}
+
+function formatSectionNumber(sortOrder: number | undefined): string | null {
+  if (!sortOrder || sortOrder <= 0) return null;
+  return `§ ${String(sortOrder).padStart(2, '0')}`;
+}
 
 type SidebarProjectItemProps = {
   project: Project;
@@ -102,6 +122,16 @@ export default function SidebarProjectItem({
 
   const toggleProject = () => onToggleProject(project.projectId);
   const toggleStarProject = () => onToggleStarProject(project.projectId);
+
+  const sectionNumber = formatSectionNumber(project.sortOrder);
+  const colorStripeStyle = project.color
+    ? { boxShadow: `inset 3px 0 0 ${project.color}` }
+    : undefined;
+  const navigate = useNavigate();
+  const openCompareView = (provider?: LLMProvider) => {
+    const params = provider ? `?left=${provider === 'claude' ? 'codex' : 'claude'}&right=${provider}` : '';
+    navigate(`/projects/${project.projectId}/compare${params}`);
+  };
 
   const saveProjectName = () => {
     onSaveProjectName(project.projectId);
@@ -278,14 +308,32 @@ export default function SidebarProjectItem({
               !isSelected &&
               'bg-yellow-50/50 dark:bg-yellow-900/10 hover:bg-yellow-100/50 dark:hover:bg-yellow-900/20',
           )}
+          style={colorStripeStyle}
           onClick={selectAndToggleProject}
         >
           <div className="flex min-w-0 flex-1 items-center gap-3">
-            {isExpanded ? (
-              <FolderOpen className="h-4 w-4 flex-shrink-0 text-primary" />
-            ) : (
-              <Folder className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
-            )}
+            <span
+              className="relative flex h-6 w-6 flex-shrink-0 items-center justify-center"
+              title={sessionCountLabel}
+            >
+              <Folder
+                className={cn(
+                  '!h-6 !w-6',
+                  isExpanded ? 'text-primary' : 'text-muted-foreground',
+                )}
+                strokeWidth={1.5}
+              />
+              {totalSessionCount > 0 && (
+                <span
+                  className={cn(
+                    'pointer-events-none absolute inset-0 flex items-center justify-center pt-[2px] text-[8px] font-medium leading-none tabular-nums',
+                    isExpanded ? 'text-primary' : 'text-muted-foreground',
+                  )}
+                >
+                  {totalSessionCount > 99 ? '99' : totalSessionCount}
+                </span>
+              )}
+            </span>
             <div className="min-w-0 flex-1 text-left">
               {isEditing ? (
                 <div className="space-y-1">
@@ -311,24 +359,114 @@ export default function SidebarProjectItem({
                 </div>
               ) : (
                 <div>
-                  <div className="truncate text-sm font-semibold text-foreground" title={project.displayName}>
-                    {project.displayName}
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    {sessionCountDisplay}
-                    {project.fullPath !== project.displayName && (
-                      <span className="ml-1 opacity-60" title={project.fullPath}>
-                        {' - '}
-                        {project.fullPath.length > 25 ? `...${project.fullPath.slice(-22)}` : project.fullPath}
+                  <div className="flex items-center justify-between gap-1.5">
+                    <div
+                      className="flex min-w-0 items-center gap-1.5 truncate"
+                      title={project.displayName}
+                    >
+                      {sectionNumber && (
+                        <span className="editorial-section-number flex-shrink-0 text-[10px]">
+                          {sectionNumber}
+                        </span>
+                      )}
+                      {project.emoji && <span className="flex-shrink-0">{project.emoji}</span>}
+                      <span className="truncate text-sm font-semibold text-foreground">
+                        {project.displayName}
                       </span>
-                    )}
+                    </div>
+                    <div className="flex flex-shrink-0 items-center gap-0.5">
+                      <div className="hidden items-center gap-0.5 group-hover:flex">
+                        <span
+                          className={cn(
+                            'flex h-5 w-5 cursor-pointer items-center justify-center rounded transition-colors duration-150',
+                            isStarred ? 'hover:bg-yellow-50 dark:hover:bg-yellow-900/20' : 'hover:bg-accent',
+                          )}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            toggleStarProject();
+                          }}
+                          title={isStarred ? t('tooltips.removeFromFavorites') : t('tooltips.addToFavorites')}
+                        >
+                          <Star
+                            className={cn(
+                              'h-3 w-3 transition-colors',
+                              isStarred
+                                ? 'fill-current text-yellow-600 dark:text-yellow-400'
+                                : 'text-muted-foreground',
+                            )}
+                          />
+                        </span>
+                        <span
+                          className="flex h-5 w-5 cursor-pointer items-center justify-center rounded transition-colors duration-150 hover:bg-accent"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            openCompareView();
+                          }}
+                          title="Compare providers"
+                        >
+                          <Columns2 className="h-3 w-3 text-muted-foreground" />
+                        </span>
+                        <span
+                          className="flex h-5 w-5 cursor-pointer items-center justify-center rounded transition-colors duration-150 hover:bg-accent"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onStartEditingProject(project);
+                          }}
+                          title={t('tooltips.renameProject')}
+                        >
+                          <Edit3 className="h-3 w-3 text-muted-foreground" />
+                        </span>
+                        <span
+                          className="flex h-5 w-5 cursor-pointer items-center justify-center rounded transition-colors duration-150 hover:bg-red-50 dark:hover:bg-red-900/20"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onDeleteProject(project);
+                          }}
+                          title={t('tooltips.deleteProject')}
+                        >
+                          <Trash2 className="h-3 w-3 text-red-600 dark:text-red-400" />
+                        </span>
+                      </div>
+                      {isStarred && (
+                        <Star
+                          className="h-3 w-3 fill-current text-yellow-600 group-hover:hidden dark:text-yellow-400"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </div>
                   </div>
+                  <div className="mt-0.5 flex items-center gap-3 text-xs text-muted-foreground">
+                    {PROVIDER_ORDER.map((provider) => {
+                      const count = getProviderSessionCount(project, provider);
+                      return (
+                        <ProviderChip
+                          key={provider}
+                          provider={provider}
+                          variant="logo"
+                          count={count}
+                          active={count > 0}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            openCompareView(provider);
+                          }}
+                        />
+                      );
+                    })}
+                  </div>
+                  {project.fullPath !== project.displayName && (
+                    <div
+                      className="mt-0.5 truncate text-[11px] text-muted-foreground/60"
+                      title={project.fullPath}
+                    >
+                      {project.fullPath.length > 32 ? `…${project.fullPath.slice(-30)}` : project.fullPath}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
           </div>
 
-          <div className="flex flex-shrink-0 items-center gap-1">
+          <div className="flex flex-shrink-0 items-start gap-1 pt-0.5">
             {isEditing ? (
               <>
                 <div
@@ -350,54 +488,10 @@ export default function SidebarProjectItem({
                   <X className="h-3 w-3" />
                 </div>
               </>
+            ) : isExpanded ? (
+              <ChevronDown className="h-4 w-4 text-muted-foreground transition-colors group-hover:text-foreground" />
             ) : (
-              <>
-                <div
-                  className={cn(
-                    'w-6 h-6 opacity-0 group-hover:opacity-100 transition-all duration-200 flex items-center justify-center rounded cursor-pointer touch:opacity-100',
-                    isStarred ? 'hover:bg-yellow-50 dark:hover:bg-yellow-900/20 opacity-100' : 'hover:bg-accent',
-                  )}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    toggleStarProject();
-                  }}
-                  title={isStarred ? t('tooltips.removeFromFavorites') : t('tooltips.addToFavorites')}
-                >
-                  <Star
-                    className={cn(
-                      'w-3 h-3 transition-colors',
-                      isStarred
-                        ? 'text-yellow-600 dark:text-yellow-400 fill-current'
-                        : 'text-muted-foreground',
-                    )}
-                  />
-                </div>
-                <div
-                  className="touch:opacity-100 flex h-6 w-6 cursor-pointer items-center justify-center rounded opacity-0 transition-all duration-200 hover:bg-accent group-hover:opacity-100"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onStartEditingProject(project);
-                  }}
-                  title={t('tooltips.renameProject')}
-                >
-                  <Edit3 className="h-3 w-3" />
-                </div>
-                <div
-                  className="touch:opacity-100 flex h-6 w-6 cursor-pointer items-center justify-center rounded opacity-0 transition-all duration-200 hover:bg-red-50 group-hover:opacity-100 dark:hover:bg-red-900/20"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onDeleteProject(project);
-                  }}
-                  title={t('tooltips.deleteProject')}
-                >
-                  <Trash2 className="h-3 w-3 text-red-600 dark:text-red-400" />
-                </div>
-                {isExpanded ? (
-                  <ChevronDown className="h-4 w-4 text-muted-foreground transition-colors group-hover:text-foreground" />
-                ) : (
-                  <ChevronRight className="h-4 w-4 text-muted-foreground transition-colors group-hover:text-foreground" />
-                )}
-              </>
+              <ChevronRight className="h-4 w-4 text-muted-foreground transition-colors group-hover:text-foreground" />
             )}
           </div>
         </Button>

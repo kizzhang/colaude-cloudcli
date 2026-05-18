@@ -1,0 +1,89 @@
+/*
+ * Editorial design tokens — magazine-style typography, hairlines, provider colors.
+ * Imported once from src/index.css so the variables are available globally.
+ */
+
+:root {
+  /* Provider color palette — single source of truth used by ProviderChip,
+     ProjectCard color stripes, ActivityHeatmap cells, and SearchPalette filters. */
+  --provider-claude: #cc785c; /* Anthropic warm amber */
+  --provider-codex: #10a37f;  /* OpenAI emerald */
+  --provider-cursor: #6b6b6b;
+  --provider-gemini: #4285f4;
+
+  /* Type system */
+  --editorial-serif: 'EB Garamond', 'Source Serif Pro', 'Iowan Old Style', Georgia, 'Times New Roman', serif;
+  --editorial-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --editorial-mono: 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
+
+  /* Hairlines & spacing */
+  --editorial-rule: rgba(0, 0, 0, 0.12);
+  --editorial-rule-strong: rgba(0, 0, 0, 0.32);
+  --editorial-gutter: 32px;
+  --editorial-column: 24px;
+  --editorial-leading: 1.5;
+}
+
+.dark {
+  --editorial-rule: rgba(255, 255, 255, 0.14);
+  --editorial-rule-strong: rgba(255, 255, 255, 0.36);
+}
+
+/* Display heading — serif, generous line-height, slight negative tracking. */
+.editorial-display {
+  font-family: var(--editorial-serif);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+
+/* Kicker — small uppercase sans, used for column headers, provider labels, section markers. */
+.editorial-kicker {
+  font-family: var(--editorial-sans);
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  font-size: 11px;
+  font-weight: 500;
+  opacity: 0.72;
+}
+
+/* Body — sans, comfortable line-height. */
+.editorial-body {
+  font-family: var(--editorial-sans);
+  line-height: var(--editorial-leading);
+}
+
+/* Hairline divider — used instead of card shadows. */
+.editorial-rule {
+  border-color: var(--editorial-rule);
+}
+.editorial-rule-top { border-top: 1px solid var(--editorial-rule); }
+.editorial-rule-bottom { border-bottom: 1px solid var(--editorial-rule); }
+.editorial-rule-left { border-left: 1px solid var(--editorial-rule); }
+
+/* Vertical column rule — for dual-column compare layouts. */
+.editorial-column-rule {
+  border-left: 1px solid var(--editorial-rule);
+  padding-left: var(--editorial-column);
+}
+
+/* Section number — looks like a magazine TOC entry: § 01, § 02 ... */
+.editorial-section-number {
+  font-family: var(--editorial-serif);
+  font-style: italic;
+  font-feature-settings: 'tnum';
+  opacity: 0.55;
+}
+
+/* Provider color underlines — applied with [data-provider="claude"] etc. */
+[data-provider='claude'] { --provider-color: var(--provider-claude); }
+[data-provider='codex'] { --provider-color: var(--provider-codex); }
+[data-provider='cursor'] { --provider-color: var(--provider-cursor); }
+[data-provider='gemini'] { --provider-color: var(--provider-gemini); }
+
+.editorial-provider-underline {
+  border-bottom: 2px solid var(--provider-color, var(--editorial-rule));
+}
+.editorial-provider-dot {
+  background-color: var(--provider-color, var(--editorial-rule));
+}

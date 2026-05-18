@@ -30,6 +30,10 @@ export type ProjectListItem = {
   displayName: string;
   fullPath: string;
   isStarred: boolean;
+  emoji: string | null;
+  color: string | null;
+  sortOrder: number;
+  parentProjectPath: string | null;
   sessions: SessionSummary[];
   cursorSessions: SessionSummary[];
   codexSessions: SessionSummary[];
@@ -215,6 +219,10 @@ export async function getProjectsWithSessions(
     project_path: string;
     custom_project_name?: string | null;
     isStarred?: number;
+    emoji?: string | null;
+    color?: string | null;
+    sort_order?: number | null;
+    parent_project_path?: string | null;
   }>;
   const totalProjects = projectRows.length;
   const projects: ProjectListItem[] = [];
@@ -249,6 +257,10 @@ export async function getProjectsWithSessions(
       displayName,
       fullPath: projectPath,
       isStarred: Boolean(row.isStarred),
+      emoji: row.emoji ?? null,
+      color: row.color ?? null,
+      sortOrder: Number(row.sort_order ?? 0),
+      parentProjectPath: row.parent_project_path ?? null,
       sessions: sessionsPage.sessionsByProvider.claude,
       cursorSessions: sessionsPage.sessionsByProvider.cursor,
       codexSessions: sessionsPage.sessionsByProvider.codex,
@@ -259,6 +271,11 @@ export async function getProjectsWithSessions(
       },
     });
   }
+
+  projects.sort((a, b) => {
+    if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
+    return a.displayName.localeCompare(b.displayName);
+  });
 
   broadcastProgress({
     phase: 'complete',
@@ -286,6 +303,10 @@ export async function getArchivedProjectsWithSessions(
     project_path: string;
     custom_project_name?: string | null;
     isStarred?: number;
+    emoji?: string | null;
+    color?: string | null;
+    sort_order?: number | null;
+    parent_project_path?: string | null;
   }>;
 
   const archivedProjects: ArchivedProjectListItem[] = [];
@@ -304,6 +325,10 @@ export async function getArchivedProjectsWithSessions(
       displayName,
       fullPath: row.project_path,
       isStarred: Boolean(row.isStarred),
+      emoji: row.emoji ?? null,
+      color: row.color ?? null,
+      sortOrder: Number(row.sort_order ?? 0),
+      parentProjectPath: row.parent_project_path ?? null,
       isArchived: true,
       sessions: sessionsPage.sessionsByProvider.claude,
       cursorSessions: sessionsPage.sessionsByProvider.cursor,

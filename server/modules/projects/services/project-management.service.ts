@@ -148,3 +148,42 @@ export function updateProjectDisplayName(projectId: string, newDisplayName: unkn
   const trimmed = typeof newDisplayName === 'string' ? newDisplayName.trim() : '';
   projectsDb.updateCustomProjectNameById(projectId, trimmed.length > 0 ? trimmed : null);
 }
+
+type VisualMetaInput = {
+  emoji?: unknown;
+  color?: unknown;
+  sortOrder?: unknown;
+  parentProjectPath?: unknown;
+};
+
+/**
+ * Patches editorial-display fields (emoji / color stripe / manual sort / worktree parent)
+ * on a project. Each field is optional and only updated when present in the payload.
+ */
+export function updateProjectVisualMeta(projectId: string, input: VisualMetaInput): void {
+  const meta: {
+    emoji?: string | null;
+    color?: string | null;
+    sortOrder?: number | null;
+    parentProjectPath?: string | null;
+  } = {};
+
+  if ('emoji' in input) {
+    const trimmed = typeof input.emoji === 'string' ? input.emoji.trim() : '';
+    meta.emoji = trimmed.length > 0 ? trimmed : null;
+  }
+  if ('color' in input) {
+    const trimmed = typeof input.color === 'string' ? input.color.trim() : '';
+    meta.color = trimmed.length > 0 ? trimmed : null;
+  }
+  if ('sortOrder' in input) {
+    const numericValue = Number(input.sortOrder);
+    meta.sortOrder = Number.isFinite(numericValue) ? Math.floor(numericValue) : 0;
+  }
+  if ('parentProjectPath' in input) {
+    const trimmed = typeof input.parentProjectPath === 'string' ? input.parentProjectPath.trim() : '';
+    meta.parentProjectPath = trimmed.length > 0 ? trimmed : null;
+  }
+
+  projectsDb.updateProjectVisualMetaById(projectId, meta);
+}

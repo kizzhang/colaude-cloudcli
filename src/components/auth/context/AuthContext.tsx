@@ -6,7 +6,6 @@ import type {
   AuthContextValue,
   AuthProviderProps,
   AuthSessionPayload,
-  AuthStatusPayload,
   AuthUser,
   AuthUserPayload,
   OnboardingStatusPayload,
@@ -14,6 +13,12 @@ import type {
 import { parseJsonSafely, resolveApiErrorMessage } from '../utils';
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+
+// Sentinel token used by the local single-user install. The backend ignores
+// the value entirely (it always resolves to the first user in the database)
+// but the frontend keeps a non-null token so consumer `&& token` guards in
+// WebSocketContext / TaskMasterContext / authenticatedFetch keep firing.
+const LOCAL_MODE_TOKEN = 'local-mode';
 
 const readStoredToken = (): string | null => localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
 
@@ -36,7 +41,7 @@ export function useAuth(): AuthContextValue {
 
 export function AuthProvider({ children }: AuthProviderProps) {
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [token, setToken] = useState<string | null>(() => readStoredToken());
+  const [token, setToken] = useState<string | null>(() => readStoredToken() ?? LOCAL_MODE_TOKEN);
   const [isLoading, setIsLoading] = useState(true);
   const [needsSetup, setNeedsSetup] = useState(false);
   const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState(true);
@@ -50,7 +55,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   const clearSession = useCallback(() => {
     setUser(null);
-    setToken(null);
+    setToken(LOCAL_MODE_TOKEN);
     clearStoredToken();
   }, []);
 
@@ -74,59 +79,44 @@ export function AuthProvider({ children }: AuthProviderProps) {
     await checkOnboardingStatus();
   }, [checkOnboardingStatus]);
 
-  const checkAuthStatus = useCallback(async () => {
+  // Login / registration are disabled in this single-user install. Resolve
+  // the current user from the API on mount; the backend always returns the
+  // first user in the database regardless of the (sentinel) token.
+  const bootstrapLocalUser = useCallback(async () => {
     try {
       setIsLoading(true);
       setError(null);
 
-      const statusResponse = await api.auth.status();
-      const statusPayload = await parseJsonSafely<AuthStatusPayload>(statusResponse);
-
-      if (statusPayload?.needsSetup) {
-        setNeedsSetup(true);
-        return;
-      }
-
-      setNeedsSetup(false);
-
-      if (!token) {
-        return;
-      }
-
       const userResponse = await api.auth.user();
-      if (!userResponse.ok) {
-        clearSession();
-        return;
+      if (userResponse.ok) {
+        const userPayload = await parseJsonSafely<AuthUserPayload>(userResponse);
+        if (userPayload?.user) {
+          setUser(userPayload.user);
+        }
+      } else {
+        setUser({ username: 'local-user' });
       }
-
-      const userPayload = await parseJsonSafely<AuthUserPayload>(userResponse);
-      if (!userPayload?.user) {
-        clearSession();
-        return;
-      }
-
-      setUser(userPayload.user);
       await checkOnboardingStatus();
     } catch (caughtError) {
-      console.error('[Auth] Auth status check failed:', caughtError);
+      console.error('[Auth] Local user bootstrap failed:', caughtError);
       setError(AUTH_ERROR_MESSAGES.authStatusCheckFailed);
+      setUser({ username: 'local-user' });
     } finally {
       setIsLoading(false);
     }
-  }, [checkOnboardingStatus, clearSession, token]);
+  }, [checkOnboardingStatus]);
 
   useEffect(() => {
     if (IS_PLATFORM) {
       setUser({ username: 'platform-user' });
-      setNeedsSetup(false);
       void checkOnboardingStatus().finally(() => {
         setIsLoading(false);
       });
       return;
     }
 
-    void checkAuthStatus();
-  }, [checkAuthStatus, checkOnboardingStatus]);
+    void bootstrapLocalUser();
+  }, [bootstrapLocalUser, checkOnboardingStatus]);
 
   const login = useCallback<AuthContextValue['login']>(
     async (username, password) => {

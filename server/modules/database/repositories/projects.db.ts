@@ -48,7 +48,8 @@ export const projectsDb = {
         const db = getConnection();
         const normalizedProjectPath = normalizeProjectPath(projectPath);
         const row = db.prepare(`
-            SELECT project_id, project_path, custom_project_name, isStarred, isArchived
+            SELECT project_id, project_path, custom_project_name, isStarred, isArchived,
+                   emoji, color, sort_order, parent_project_path
             FROM projects
             WHERE project_path = ?
         `).get(normalizedProjectPath) as ProjectRepositoryRow | undefined;
@@ -59,7 +60,8 @@ export const projectsDb = {
     getProjectById(projectId: string): ProjectRepositoryRow | null {
         const db = getConnection();
         const row = db.prepare(`
-            SELECT project_id, project_path, custom_project_name, isStarred, isArchived
+            SELECT project_id, project_path, custom_project_name, isStarred, isArchived,
+                   emoji, color, sort_order, parent_project_path
             FROM projects
             WHERE project_id = ?
         `).get(projectId) as ProjectRepositoryRow | undefined;
@@ -89,7 +91,8 @@ export const projectsDb = {
     getProjectPaths(): ProjectRepositoryRow[] {
         const db = getConnection();
         return db.prepare(`
-            SELECT project_id, project_path, custom_project_name, isStarred, isArchived
+            SELECT project_id, project_path, custom_project_name, isStarred, isArchived,
+                   emoji, color, sort_order, parent_project_path
             FROM projects
             WHERE isArchived = 0
         `).all() as ProjectRepositoryRow[];
@@ -102,7 +105,8 @@ export const projectsDb = {
     getArchivedProjectPaths(): ProjectRepositoryRow[] {
         const db = getConnection();
         return db.prepare(`
-            SELECT project_id, project_path, custom_project_name, isStarred, isArchived
+            SELECT project_id, project_path, custom_project_name, isStarred, isArchived,
+                   emoji, color, sort_order, parent_project_path
             FROM projects
             WHERE isArchived = 1
         `).all() as ProjectRepositoryRow[];
@@ -192,5 +196,41 @@ export const projectsDb = {
             DELETE FROM projects
             WHERE project_id = ?
         `).run(projectId);
+    },
+
+    updateProjectVisualMetaById(
+        projectId: string,
+        meta: {
+            emoji?: string | null;
+            color?: string | null;
+            sortOrder?: number | null;
+            parentProjectPath?: string | null;
+        },
+    ): void {
+        const db = getConnection();
+        const setClauses: string[] = [];
+        const params: Array<string | number | null> = [];
+
+        if ('emoji' in meta) {
+            setClauses.push('emoji = ?');
+            params.push(meta.emoji ?? null);
+        }
+        if ('color' in meta) {
+            setClauses.push('color = ?');
+            params.push(meta.color ?? null);
+        }
+        if ('sortOrder' in meta && meta.sortOrder !== undefined) {
+            setClauses.push('sort_order = ?');
+            params.push(meta.sortOrder ?? 0);
+        }
+        if ('parentProjectPath' in meta) {
+            setClauses.push('parent_project_path = ?');
+            params.push(meta.parentProjectPath ?? null);
+        }
+
+        if (setClauses.length === 0) return;
+
+        params.push(projectId);
+        db.prepare(`UPDATE projects SET ${setClauses.join(', ')} WHERE project_id = ?`).run(...params);
     },
 };

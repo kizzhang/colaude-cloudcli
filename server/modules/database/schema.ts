@@ -103,6 +103,30 @@ CREATE TABLE IF NOT EXISTS scan_state (
 );
 `;
 
+export const SESSION_CHUNKS_TABLE_SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS session_chunks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    project_path TEXT,
+    chunk_index INTEGER NOT NULL,
+    role TEXT,
+    content TEXT NOT NULL,
+    ts DATETIME,
+    UNIQUE(session_id, chunk_index)
+);
+`;
+
+export const EMBED_STATE_TABLE_SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS embed_state (
+    session_id TEXT PRIMARY KEY,
+    last_indexed_at DATETIME,
+    jsonl_mtime INTEGER,
+    jsonl_size INTEGER,
+    chunk_count INTEGER
+);
+`;
+
 export const APP_CONFIG_TABLE_SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS app_config (
     key TEXT PRIMARY KEY,

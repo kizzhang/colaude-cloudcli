@@ -42,6 +42,10 @@ export interface Project {
   fullPath: string;
   path?: string;
   isStarred?: boolean;
+  emoji?: string | null;
+  color?: string | null;
+  sortOrder?: number;
+  parentProjectPath?: string | null;
   sessions?: ProjectSession[];
   cursorSessions?: ProjectSession[];
   codexSessions?: ProjectSession[];

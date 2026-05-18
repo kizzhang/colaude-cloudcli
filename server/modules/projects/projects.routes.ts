@@ -1,6 +1,10 @@
 import express from 'express';
 
-import { createProject, updateProjectDisplayName } from '@/modules/projects/services/project-management.service.js';
+import {
+  createProject,
+  updateProjectDisplayName,
+  updateProjectVisualMeta,
+} from '@/modules/projects/services/project-management.service.js';
 import { startCloneProject } from '@/modules/projects/services/project-clone.service.js';
 import { getProjectTaskMaster } from '@/modules/projects/services/projects-has-taskmaster.service.js';
 import { AppError, asyncHandler, createApiSuccessResponse } from '@/shared/utils.js';
@@ -226,6 +230,27 @@ router.put('/:projectId/rename', (req, res) => {
     res.json({ success: true });
   } catch (error) {
     res.status(500).json({ error: error instanceof Error ? error.message : 'Failed to rename project' });
+  }
+});
+
+router.patch('/:projectId', (req, res) => {
+  try {
+    const projectId = typeof req.params.projectId === 'string' ? req.params.projectId : '';
+    const body = (req.body ?? {}) as Record<string, unknown>;
+
+    if ('customName' in body || 'displayName' in body) {
+      updateProjectDisplayName(projectId, body.customName ?? body.displayName);
+    }
+
+    const visualMetaKeys = ['emoji', 'color', 'sortOrder', 'parentProjectPath'] as const;
+    const hasVisualMeta = visualMetaKeys.some((key) => key in body);
+    if (hasVisualMeta) {
+      updateProjectVisualMeta(projectId, body);
+    }
+
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Failed to update project' });
   }
 });
 

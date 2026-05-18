@@ -2,10 +2,12 @@ import { Database } from 'better-sqlite3';
 
 import {
   APP_CONFIG_TABLE_SCHEMA_SQL,
+  EMBED_STATE_TABLE_SCHEMA_SQL,
   LAST_SCANNED_AT_SQL,
   PROJECTS_TABLE_SCHEMA_SQL,
   PUSH_SUBSCRIPTIONS_TABLE_SCHEMA_SQL,
   SESSIONS_TABLE_SCHEMA_SQL,
+  SESSION_CHUNKS_TABLE_SCHEMA_SQL,
   USER_NOTIFICATION_PREFERENCES_TABLE_SCHEMA_SQL,
   VAPID_KEYS_TABLE_SCHEMA_SQL,
 } from '@/modules/database/schema.js';
@@ -447,9 +449,32 @@ export const runMigrations = (db: Database) => {
     }
 
     db.exec(LAST_SCANNED_AT_SQL);
+
+    addProjectVisualMetaColumns(db);
+    db.exec(SESSION_CHUNKS_TABLE_SCHEMA_SQL);
+    db.exec('CREATE INDEX IF NOT EXISTS idx_chunks_session ON session_chunks(session_id)');
+    db.exec('CREATE INDEX IF NOT EXISTS idx_chunks_provider_ts ON session_chunks(provider, ts)');
+    db.exec(EMBED_STATE_TABLE_SCHEMA_SQL);
+
     console.log('Database migrations completed successfully');
   } catch (error: any) {
     console.error('Error running migrations:', error.message);
     throw error;
   }
+};
+
+const addProjectVisualMetaColumns = (db: Database): void => {
+  const projectsTableInfo = getTableInfo(db, 'projects');
+  const columnNames = projectsTableInfo.map((column) => column.name);
+
+  addColumnToTableIfNotExists(db, 'projects', columnNames, 'emoji', 'TEXT DEFAULT NULL');
+  addColumnToTableIfNotExists(db, 'projects', columnNames, 'color', 'TEXT DEFAULT NULL');
+  addColumnToTableIfNotExists(db, 'projects', columnNames, 'sort_order', 'INTEGER DEFAULT 0');
+  addColumnToTableIfNotExists(
+    db,
+    'projects',
+    columnNames,
+    'parent_project_path',
+    'TEXT DEFAULT NULL',
+  );
 };

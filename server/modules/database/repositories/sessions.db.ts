@@ -222,4 +222,30 @@ export const sessionsDb = {
     const db = getConnection();
     return db.prepare('DELETE FROM sessions WHERE session_id = ?').run(sessionId).changes > 0;
   },
+
+  /**
+   * Group active sessions for a project path by `(date(updated_at), provider)`,
+   * counting one row per session. Used by the heatmap before per-chunk
+   * timestamps from `session_chunks` become available.
+   */
+  getProjectSessionDailyCounts(
+    projectPath: string,
+    sinceISODate: string,
+  ): Array<{ date: string; provider: string; count: number }> {
+    const db = getConnection();
+    const normalizedProjectPath = normalizeProjectPath(projectPath);
+    return db
+      .prepare(
+        `SELECT date(COALESCE(updated_at, created_at)) AS date,
+                provider,
+                COUNT(*) AS count
+         FROM sessions
+         WHERE project_path = ?
+           AND isArchived = 0
+           AND date(COALESCE(updated_at, created_at)) >= ?
+         GROUP BY date, provider
+         ORDER BY date ASC, provider ASC`,
+      )
+      .all(normalizedProjectPath, sinceISODate) as Array<{ date: string; provider: string; count: number }>;
+  },
 };

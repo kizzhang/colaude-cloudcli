@@ -304,6 +304,10 @@ export type ProjectRepositoryRow = {
   custom_project_name: string | null;
   isStarred: number;
   isArchived: number;
+  emoji?: string | null;
+  color?: string | null;
+  sort_order?: number | null;
+  parent_project_path?: string | null;
 };
 
 /**
