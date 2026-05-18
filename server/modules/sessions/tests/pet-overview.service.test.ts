@@ -90,3 +90,67 @@ test('composePetOverview tolerates missing jsonl', async () => {
   assert.equal(overview.recent[0].isRunning, false);
   assert.equal(overview.recent[0].lastSnippet, '');
 });
+
+test('composePetOverview sets inActiveIndex=true for codex session present in session_index.jsonl', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'pet-overview-idx-'));
+  const jsonlPath = path.join(dir, 'rollout.jsonl');
+  await writeJsonl(jsonlPath, [
+    '{"type":"user","message":{"role":"user","content":"hi codex"},"timestamp":"2026-05-10T10:00:00Z"}',
+  ]);
+  const indexPath = path.join(dir, 'session_index.jsonl');
+  await writeJsonl(indexPath, [
+    '{"id":"019db557-b60f-7273-82b0-512f66007da4","thread_name":"x","updated_at":"2026-05-10T10:00:00Z"}',
+  ]);
+
+  const session: SessionRecord = {
+    sessionId: '019db557-b60f-7273-82b0-512f66007da4',
+    provider: 'codex', projectPath: '/p', displayTitle: 'in-index',
+    updatedAt: '2026-05-10T10:00:00Z', jsonlPath,
+  };
+  const overview = await composePetOverview([session], new Date('2026-05-10T10:00:10Z'), { codexIndexPath: indexPath });
+
+  assert.equal(overview.recent.length, 1);
+  assert.equal(overview.recent[0].inActiveIndex, true);
+  await rm(dir, { recursive: true, force: true });
+});
+
+test('composePetOverview sets inActiveIndex=false for codex session missing from session_index.jsonl', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'pet-overview-idx-miss-'));
+  const jsonlPath = path.join(dir, 'rollout.jsonl');
+  await writeJsonl(jsonlPath, [
+    '{"type":"user","message":{"role":"user","content":"hi codex"},"timestamp":"2026-05-10T10:00:00Z"}',
+  ]);
+  const indexPath = path.join(dir, 'session_index.jsonl');
+  await writeJsonl(indexPath, [
+    '{"id":"019db557-b60f-7273-82b0-512f66007da4","thread_name":"someone-else","updated_at":"2026-05-10T10:00:00Z"}',
+  ]);
+
+  const session: SessionRecord = {
+    sessionId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+    provider: 'codex', projectPath: '/p', displayTitle: 'not-in-index',
+    updatedAt: '2026-05-10T10:00:00Z', jsonlPath,
+  };
+  const overview = await composePetOverview([session], new Date('2026-05-10T10:00:10Z'), { codexIndexPath: indexPath });
+
+  assert.equal(overview.recent.length, 1);
+  assert.equal(overview.recent[0].inActiveIndex, false);
+  await rm(dir, { recursive: true, force: true });
+});
+
+test('composePetOverview leaves inActiveIndex undefined for non-codex sessions', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'pet-overview-claude-'));
+  const jsonlPath = path.join(dir, 'a.jsonl');
+  await writeJsonl(jsonlPath, [
+    '{"message":{"role":"user","content":"hi"},"timestamp":"2026-05-10T10:00:00Z"}',
+  ]);
+
+  const session: SessionRecord = {
+    sessionId: 's-claude', provider: 'claude', projectPath: '/p', displayTitle: 'c',
+    updatedAt: '2026-05-10T10:00:00Z', jsonlPath,
+  };
+  const overview = await composePetOverview([session], new Date('2026-05-10T10:00:10Z'));
+
+  assert.equal(overview.recent.length, 1);
+  assert.equal(overview.recent[0].inActiveIndex, undefined);
+  await rm(dir, { recursive: true, force: true });
+});

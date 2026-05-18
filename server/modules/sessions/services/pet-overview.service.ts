@@ -18,6 +18,7 @@ export type SessionOverviewDTO = SessionRecord & {
   lastSnippet: string;
   lastUserPromptTs: string | null;
   lastAgentActivityTs: string | null;
+  inActiveIndex?: boolean;  // codex sessions only
 };
 
 export type ProviderCounts = { running: number; unread: number };
@@ -43,6 +44,29 @@ async function mtimeMs(filePath: string | null): Promise<number | null> {
   } catch {
     return null;
   }
+}
+
+async function loadCodexActiveIndex(indexPath: string | null): Promise<Set<string>> {
+  if (!indexPath) return new Set();
+  let raw: string;
+  try {
+    raw = await fsp.readFile(indexPath, 'utf-8');
+  } catch {
+    // File missing or unreadable — treat as empty index. The client-side
+    // CodexIndexWatcher provides a second layer.
+    return new Set();
+  }
+  const ids = new Set<string>();
+  for (const line of raw.split('\n')) {
+    if (!line.trim()) continue;
+    try {
+      const obj = JSON.parse(line) as { id?: string };
+      if (obj.id) ids.add(obj.id);
+    } catch {
+      // tolerate malformed lines
+    }
+  }
+  return ids;
 }
 
 async function enrich(session: SessionRecord, now: Date): Promise<SessionOverviewDTO> {
@@ -72,7 +96,16 @@ async function enrich(session: SessionRecord, now: Date): Promise<SessionOvervie
   };
 }
 
-export async function composePetOverview(sessions: SessionRecord[], now: Date = new Date()): Promise<PetOverviewDTO> {
+const DEFAULT_CODEX_INDEX_PATH = `${process.env.HOME ?? ''}/.codex/session_index.jsonl`;
+
+export async function composePetOverview(
+  sessions: SessionRecord[],
+  now: Date = new Date(),
+  opts: { codexIndexPath?: string } = {},
+): Promise<PetOverviewDTO> {
+  const indexPath = opts.codexIndexPath ?? DEFAULT_CODEX_INDEX_PATH;
+  const codexActiveIds = await loadCodexActiveIndex(indexPath);
+
   const enriched = await Promise.all(sessions.map((s) => enrich(s, now)));
 
   const providers = {
@@ -86,6 +119,10 @@ export async function composePetOverview(sessions: SessionRecord[], now: Date = 
   for (const s of enriched) {
     const age = now.getTime() - new Date(s.updatedAt).getTime();
     const isStale = age >= STALE_THRESHOLD_MS;
+
+    if (s.provider === 'codex') {
+      s.inActiveIndex = codexActiveIds.has(s.sessionId);
+    }
 
     if (s.provider === 'claude' || s.provider === 'codex') {
       if (s.isRunning) providers[s.provider].running += 1;
